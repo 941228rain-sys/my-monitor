@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>多人連線監控系統</title>
+    <script src="https://cdn.ably.com/lib/ably.min-1.js"></script>
+    <style>
+        body { background-color: #050505; color: white; font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
+        .container { text-align: center; width: 80%; }
+        #total-display { font-size: 10rem; font-weight: bold; font-family: 'Consolas', monospace; margin: 20px 0; }
+        .bar-bg { width: 100%; height: 60px; background: #222; border-radius: 30px; overflow: hidden; border: 2px solid #444; }
+        #bar-fill { height: 100%; width: 0%; background: #2ecc71; transition: width 0.5s cubic-bezier(0.19, 1, 0.22, 1); }
+        .inputs { display: flex; justify-content: center; gap: 30px; margin-top: 50px; }
+        .box { display: flex; flex-direction: column; align-items: center; }
+        input { width: 100px; padding: 10px; font-size: 1.5rem; background: #111; color: #fff; border: 1px solid #555; text-align: center; margin-bottom: 10px; }
+        button { padding: 10px 20px; cursor: pointer; font-weight: bold; border: none; border-radius: 5px; }
+        .btn-gold { background: gold; } .btn-coin { background: orange; } .btn-fire { background: red; color: white; }
+        @keyframes pulse { 0% { background: #050505; } 50% { background: #300; } 100% { background: #050505; } }
+        .danger { animation: pulse 1s infinite; }
+    </style>
+</head>
+<body id="main-bg">
+
+<div class="container">
+    <div id="status-text" style="color: #666; letter-spacing: 5px;">多人實時同步模式</div>
+    <div id="total-display">0</div>
+    <div class="bar-bg"><div id="bar-fill"></div></div>
+
+    <div class="inputs">
+        <div class="box">
+            <span style="color: gold">元寶(x1)</span>
+            <input type="number" id="val-yuan" value="0">
+            <button class="btn-gold" onclick="publishUpdate('yuan', 1)">提交</button>
+        </div>
+        <div class="box">
+            <span style="color: orange">金幣(x5)</span>
+            <input type="number" id="val-gold" value="0">
+            <button class="btn-coin" onclick="publishUpdate('gold', 5)">提交</button>
+        </div>
+        <div class="box">
+            <span style="color: red">鞭炮(-10)</span>
+            <input type="number" id="val-fire" value="0">
+            <button class="btn-fire" onclick="publishUpdate('fire', -10)">提交</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 1. 設定 Ably (填入你的 API KEY)
+    const ably = new Ably.Realtime('這裡貼上你的_ABLY_API_KEY');
+    const channel = ably.channels.get('maintenance-room');
+    
+    let globalTotal = 0;
+
+    // 2. 接收來自雲端的更新（不管是誰點的，大家都會收到）
+    channel.subscribe('update', (message) => {
+        globalTotal += message.data.change;
+        updateUI();
+    });
+
+    // 3. 發送更新到雲端
+    function publishUpdate(id, multiplier) {
+        const el = document.getElementById('val-' + id);
+        const count = parseInt(el.value);
+        if (!isNaN(count) && count !== 0) {
+            channel.publish('update', { change: count * multiplier });
+            el.value = 0;
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('total-display').innerText = globalTotal;
+        const width = Math.min(Math.abs(globalTotal), 100);
+        const fill = document.getElementById('bar-fill');
+        fill.style.width = width + '%';
+
+        if (globalTotal < 0) {
+            document.getElementById('main-bg').classList.add('danger');
+            fill.style.backgroundColor = 'red';
+        } else {
+            document.getElementById('main-bg').classList.remove('danger');
+            fill.style.backgroundColor = '#2ecc71';
+        }
+    }
+</script>
+</body>
+</html>
